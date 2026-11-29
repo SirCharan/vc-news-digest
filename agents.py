@@ -41,7 +41,7 @@ def extract_json(text: str) -> Any:
 
 
 def validate_filter(rows: Any, n: int) -> list[dict[str, Any]]:
-    """Keep only well-formed rows: id in range, bool relevant, known sector, score 0-10, string key."""
+    """Keep only well-formed rows: id in range, bool relevant and india, known sector, score 0-10, string key."""
     good: list[dict[str, Any]] = []
     if not isinstance(rows, list):
         return good
@@ -49,13 +49,13 @@ def validate_filter(rows: Any, n: int) -> list[dict[str, Any]]:
     for r in rows:
         if not isinstance(r, dict) or r.get("id") in ids:
             continue
-        i, rel, sec, sc, key = (r.get("id"), r.get("relevant"), r.get("sector"),
-                                r.get("score"), r.get("event_key"))
-        if (isinstance(i, int) and not isinstance(i, bool) and 0 <= i < n and isinstance(rel, bool)
+        i, rel, sec, sc, key, ind = (r.get("id"), r.get("relevant"), r.get("sector"),
+                                     r.get("score"), r.get("event_key"), r.get("india"))
+        if (isinstance(i, int) and not isinstance(i, bool) and 0 <= i < n and isinstance(rel, bool) and isinstance(ind, bool)
                 and sec in config.SECTORS and isinstance(sc, (int, float)) and not isinstance(sc, bool)
                 and 0 <= sc <= 10 and isinstance(key, str) and key.strip()):
             ids.add(i)
-            good.append({"id": i, "relevant": rel, "sector": sec, "score": float(sc),
+            good.append({"id": i, "relevant": rel, "india": ind, "sector": sec, "score": float(sc),
                          "event_key": re.sub(r"[^a-z0-9-]+", "-", key.lower()).strip("-")[:80]})
     return good
 
@@ -69,14 +69,17 @@ def filter_batch(items: list[Item]) -> list[dict[str, Any]]:
 Topics (assign each item at most one sector, the best fit):
 {sectors}
 
-Be loose: include borderline stories. Mark relevant=false for sport, entertainment, crime, politics, \
-markets commentary and anything with no India angle. For each relevant item give score 0-10 (10 = \
+INDIA ONLY, for every topic and sector: a story qualifies only if it is about India, an Indian company, \
+or a foreign player's activity in India. Set "india": true only then. A story with no India connection \
+(e.g. a foreign company's product launch abroad) gets india=false and relevant=false, whatever its sector.
+Be loose on borderline India stories. Mark relevant=false for sport, entertainment, crime, politics, \
+markets commentary. For each relevant item give score 0-10 (10 = \
 squarely on topic and important). Give every item an event_key: a short kebab-case slug of the \
 underlying event (e.g. "adani-google-vizag-datacentre-2026") so the same event reported by different \
 outlets gets the same key. Use sector "New Businesses" when unsure but relevant.
 
 Reply with ONLY a JSON array, one object per item: \
-{{"id": <int>, "relevant": <bool>, "sector": "<one of the sector names above>", "score": <0-10>, "event_key": "<slug>"}}
+{{"id": <int>, "india": <bool>, "relevant": <bool>, "sector": "<one of the sector names above>", "score": <0-10>, "event_key": "<slug>"}}
 
 Items:
 {_wrap(listing)}"""
@@ -113,3 +116,38 @@ Title and article:
         return validate_post(extract_json(call_claude(prompt)))
     except (ValueError, json.JSONDecodeError):
         return None
+
+
+def validate_groups(o: Any, n: int) -> list[list[int]]:
+    """Groups of >=2 ids, each id in range and in at most one group; anything else -> no merging."""
+    if not isinstance(o, list):
+        return []
+    used: set[int] = set()
+    for g in o:
+        if not isinstance(g, list) or len(g) < 2:
+            return []
+        for i in g:
+            if not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < n or i in used:
+                return []
+            used.add(i)
+    return o
+
+
+def merge_pass(heads: list[tuple[str, str]]) -> list[list[int]]:
+    """heads = (headline, event_key) per event. Returns groups of indices that are the same event."""
+    if len(heads) < 2:
+        return []
+    listing = "\n".join(f"[{i}] {h} (key: {k})" for i, (h, k) in enumerate(heads))
+    prompt = f"""Below are news events. Some are the same real-world event reported separately.
+{DATA_RULE}
+
+Group the ids that describe the SAME specific event (same company/deal/report/announcement). Do not group \
+merely related or same-topic stories. Reply with ONLY a JSON array of arrays of ids, each inner array \
+holding 2 or more ids; use [] if there are no duplicates.
+
+Events:
+{_wrap(listing)}"""
+    try:
+        return validate_groups(extract_json(call_claude(prompt)), len(heads))
+    except (ValueError, RuntimeError, json.JSONDecodeError):
+        return []

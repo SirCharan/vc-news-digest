@@ -18,11 +18,24 @@ def cluster(items: list[fetch.Item], rows: list[dict[str, Any]]) -> list[dict[st
     """Merge relevant rows sharing an event_key into events (best score, first sector wins)."""
     events: dict[str, dict[str, Any]] = {}
     for r in sorted(rows, key=lambda r: -r["score"]):
-        if not r["relevant"] or r["score"] < config.MIN_SCORE:
+        if not r["relevant"] or not r["india"] or r["score"] < config.MIN_SCORE:
             continue
-        ev = events.setdefault(r["event_key"], {"sector": r["sector"], "score": r["score"], "items": []})
+        ev = events.setdefault(r["event_key"], {"sector": r["sector"], "score": r["score"], "key": r["event_key"], "items": []})
         ev["items"].append(items[r["id"]])
     return list(events.values())
+
+
+def merge_events(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One final Haiku pass merging events that are the same story across filter batches."""
+    groups = agents.merge_pass([(e["items"][0].title, e["key"]) for e in events])
+    merged = {i for g in groups for i in g}
+    out = [e for i, e in enumerate(events) if i not in merged]
+    for g in groups:
+        grp = [events[i] for i in g]
+        top = max(grp, key=lambda e: e["score"])
+        out.append({"sector": top["sector"], "score": top["score"], "key": top["key"],
+                    "items": [it for e in grp for it in e["items"]]})
+    return out
 
 
 def build_event(ev: dict[str, Any]) -> dict[str, Any] | None:
@@ -38,11 +51,13 @@ def build_event(ev: dict[str, Any]) -> dict[str, Any] | None:
     post = agents.write_post(best.title, body, paywalled)
     if post is None:
         return None
-    links = [best.link] + [i.link for i in ev["items"] if i.link != best.link]
+    ordered = [best] + [i for i in ev["items"] if i.link != best.link]
+    links = list(dict.fromkeys((i.link, i.outlet) for i in ordered))
+    links = [(o, u) for u, o in links]
     tag = "#" + "".join(w for w in ev["sector"].replace("-", " ").title().split()) if ev["sector"] in config.THESIS else ""
     caption = telegram.build_caption(post["headline"], post["summary"], post["why"], links, tag,
                                      "Paywalled: summary based on the blurb." if paywalled else "")
-    return {"sector": ev["sector"], "caption": caption, "image": image, "links": links, "score": ev["score"]}
+    return {"sector": ev["sector"], "caption": caption, "image": image, "links": [u for _, u in links], "score": ev["score"]}
 
 
 def main() -> None:
@@ -76,7 +91,9 @@ def main() -> None:
             results = list(ex.map(run_batch, batches))
         rows = [{**r, "id": r["id"] + n * config.BATCH_SIZE} for n, rs in enumerate(results) for r in rs]
         passed = [r for r in rows if r["relevant"] and r["score"] >= config.MIN_SCORE]
-        events = cluster(items, rows)
+        no_india = [r for r in rows if r["relevant"] and r["score"] >= config.MIN_SCORE and not r["india"]]
+        batch_events = cluster(items, rows)
+        events = merge_events(batch_events)
         with ThreadPoolExecutor(config.WORKERS) as ex:
             built = [b for b in ex.map(build_event, events) if b]
         order = {s: i for i, s in enumerate(config.SECTORS)}
@@ -86,6 +103,8 @@ def main() -> None:
             groups[b["sector"]].append(b)
 
         if args.dry_run:
+            for r_ in no_india:
+                print(f"NO-INDIA DROPPED: {items[r_['id']].title}")
             for sector, posts in groups.items():
                 print(f"\n===== {sector} ({len(posts)}) =====")
                 for p in posts:
@@ -93,14 +112,15 @@ def main() -> None:
             if not built:
                 print("No relevant stories today")
             print(f"stats: fetched={len(all_items)} new={n_new} used={len(items)} passed_filter={len(passed)} "
-                  f"events={len(events)} posted={len(built)} per_sector={dict(Counter(b['sector'] for b in built))} "
+                  f"dropped_no_india={len(no_india)} events_after_batch_merge={len(batch_events)} "
+                  f"events_after_final_merge={len(events)} posted={len(built)} per_sector={dict(Counter(b['sector'] for b in built))} "
                   f"wall={time.time() - t0:.0f}s")
             return
 
         if not built:
             telegram.send_text(chat, "No relevant stories today")
         for sector, posts in groups.items():
-            telegram.send_text(chat, f"<b>{sector}</b>")
+            telegram.send_text(chat, f"<b>{sector}</b>", notify=False)
             time.sleep(config.SEND_DELAY)
             for p in posts:
                 telegram.send_post(chat, p["caption"], p["image"])

@@ -41,30 +41,32 @@ def tg(method: str, **params: object) -> dict:
     raise RuntimeError(f"telegram {method}: rate limited")
 
 
-def build_caption(headline: str, summary: str, why: str, links: list[str], tag: str = "",
+def build_caption(headline: str, summary: str, why: str, links: list[tuple[str, str]], tag: str = "",
                   note: str = "", limit: int = config.CAPTION_LIMIT) -> str:
-    """HTML caption whose escaped length is <= limit. Shrinks summary, why, then extra links."""
+    """HTML caption <= limit after escaping. links = (outlet, url), primary first; never trimmed."""
     def cut(s: str, n: int) -> str:
         return s if len(s) <= n else s[: max(n - 1, 0)].rstrip() + "…"
 
     def esc(s: str) -> str:
         return escape(s, quote=False)
 
-    def render(h: str, s: str, w: str, ls: list[str]) -> str:
+    def render(h: str, s: str, w: str, ls: list[tuple[str, str]]) -> str:
         parts = [f"<b>{esc(h)}</b>", esc(s), f"<i>Why it matters:</i> {esc(w)}"]
         if note:
             parts.append(f"<i>{esc(note)}</i>")
-        first = f'<a href="{escape(ls[0], quote=True)}">Read</a>' if ls else ""
-        also = ", ".join(f'<a href="{escape(u, quote=True)}">{i + 2}</a>' for i, u in enumerate(ls[1:]))
+        first = f'<a href="{escape(ls[0][1], quote=True)}">Read ({esc(ls[0][0])})</a>' if ls else ""
+        also = ", ".join(f'<a href="{escape(u, quote=True)}">{esc(o)}</a>' for o, u in ls[1:])
         parts.append(first + (f" · Also in: {also}" if also else "") + (f"\n{esc(tag)}" if tag else ""))
         return "\n\n".join(p for p in parts if p)
 
-    links = [u for u in links if u.startswith(("http://", "https://"))]
+    uniq: dict[str, tuple[str, str]] = {}
+    for o, u in links:
+        if u.startswith(("http://", "https://")):
+            uniq.setdefault(u, (o, u))
+    links = list(uniq.values())
     h, s, w = headline, summary, why
     while len(render(h, s, w, links)) > limit:
-        if len(links) > 1:
-            links = links[:-1]
-        elif len(s) > 60:
+        if len(s) > 60:
             s = cut(s, int(len(s) * 0.85))
         elif len(w) > 40:
             w = cut(w, int(len(w) * 0.85))
