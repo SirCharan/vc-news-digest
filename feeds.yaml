@@ -1,0 +1,39 @@
+# Every URL below was fetched live: HTTP 200 and at least one parsed item.
+feeds:
+  - {outlet: Economic Times, url: "https://economictimes.indiatimes.com/rssfeedsdefault.cms"}
+  - {outlet: Economic Times, url: "https://economictimes.indiatimes.com/small-biz/startups/rssfeeds/11993034.cms"}
+  - {outlet: Economic Times, url: "https://economictimes.indiatimes.com/tech/rssfeeds/13357270.cms"}
+  - {outlet: Economic Times, url: "https://economictimes.indiatimes.com/industry/rssfeeds/13352306.cms"}
+  - {outlet: Economic Times, url: "https://economictimes.indiatimes.com/news/economy/rssfeeds/1373380680.cms"}
+  - {outlet: Times of India, url: "https://timesofindia.indiatimes.com/rssfeedstopstories.cms"}
+  - {outlet: Times of India, url: "https://timesofindia.indiatimes.com/rssfeeds/1898055.cms"}
+  - {outlet: Mint, url: "https://www.livemint.com/rss/companies"}
+  - {outlet: Mint, url: "https://www.livemint.com/rss/technology"}
+  - {outlet: Mint, url: "https://www.livemint.com/rss/industry"}
+  - {outlet: Mint, url: "https://www.livemint.com/rss/economy"}
+  - {outlet: Business Standard, url: "https://www.business-standard.com/rss/companies-101.rss"}
+  - {outlet: Business Standard, url: "https://www.business-standard.com/rss/technology-108.rss"}
+  - {outlet: Business Standard, url: "https://www.business-standard.com/rss/economy-102.rss"}
+  - {outlet: Business Standard, url: "https://www.business-standard.com/rss/industry-217.rss"}
+  - {outlet: Moneycontrol, url: "https://www.moneycontrol.com/rss/business.xml"}
+  - {outlet: Moneycontrol, url: "https://www.moneycontrol.com/rss/technology.xml"}
+  - {outlet: Moneycontrol, url: "https://www.moneycontrol.com/rss/latestnews.xml"}
+  - {outlet: BusinessLine, url: "https://www.thehindubusinessline.com/companies/feeder/default.rss"}
+  - {outlet: BusinessLine, url: "https://www.thehindubusinessline.com/economy/feeder/default.rss"}
+  - {outlet: BusinessLine, url: "https://www.thehindubusinessline.com/info-tech/feeder/default.rss"}
+  - {outlet: Inc42, url: "https://inc42.com/feed/"}
+  - {outlet: YourStory, url: "https://yourstory.com/feed"}
+  - {outlet: Entrackr, url: "https://entrackr.com/rss"}
+  - {outlet: The Ken, url: "https://the-ken.com/feed/"}
+  - {outlet: The Hindu, url: "https://www.thehindu.com/business/feeder/default.rss"}
+  - {outlet: The Hindu, url: "https://www.thehindu.com/business/Industry/feeder/default.rss"}
+  - {outlet: The Hindu, url: "https://www.thehindu.com/sci-tech/technology/feeder/default.rss"}
+  - {outlet: Indian Express, url: "https://indianexpress.com/section/business/feed/"}
+  - {outlet: Indian Express, url: "https://indianexpress.com/section/technology/feed/"}
+  - {outlet: Hindustan Times, url: "https://www.hindustantimes.com/feeds/rss/business/rssfeed.xml"}
+  - {outlet: Hindustan Times, url: "https://www.hindustantimes.com/feeds/rss/technology/rssfeed.xml"}
+  - {outlet: Forbes India, url: "https://www.forbesindia.com/commonfeeds/v1/frb/rss/text.xml"}
+  - {outlet: Business Today, url: "https://www.businesstoday.in/rssfeeds/?id=home"}
+  - {outlet: Fortune India, url: "https://www.fortuneindia.com/feed/"}
+  - {outlet: Analytics India Magazine, url: "https://analyticsindiamag.com/feed/"}
+  - {outlet: MediaNama, url: "https://www.medianama.com/feed/"}

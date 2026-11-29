@@ -1,0 +1,128 @@
+"""Daily VC news digest: fetch -> filter -> cluster -> articles -> write -> post."""
+import argparse
+import os
+import time
+import traceback
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
+
+import agents
+import article
+import config
+import fetch
+import telegram
+
+
+def cluster(items: list[fetch.Item], rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Merge relevant rows sharing an event_key into events (best score, first sector wins)."""
+    events: dict[str, dict[str, Any]] = {}
+    for r in sorted(rows, key=lambda r: -r["score"]):
+        if not r["relevant"] or r["score"] < config.MIN_SCORE:
+            continue
+        ev = events.setdefault(r["event_key"], {"sector": r["sector"], "score": r["score"], "items": []})
+        ev["items"].append(items[r["id"]])
+    return list(events.values())
+
+
+def build_event(ev: dict[str, Any]) -> dict[str, Any] | None:
+    best, best_text, image = None, "", None
+    for it in ev["items"][:4]:
+        text, img = article.get_article(it.link)
+        image = image or img
+        if best is None or len(text) > len(best_text):
+            best, best_text = it, text
+    assert best is not None
+    paywalled = len(best_text) < config.MIN_ARTICLE_CHARS
+    body = best_text if not paywalled else best.blurb
+    post = agents.write_post(best.title, body, paywalled)
+    if post is None:
+        return None
+    links = [best.link] + [i.link for i in ev["items"] if i.link != best.link]
+    tag = "#" + "".join(w for w in ev["sector"].replace("-", " ").title().split()) if ev["sector"] in config.THESIS else ""
+    caption = telegram.build_caption(post["headline"], post["summary"], post["why"], links, tag,
+                                     "Paywalled: summary based on the blurb." if paywalled else "")
+    return {"sector": ev["sector"], "caption": caption, "image": image, "links": links, "score": ev["score"]}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dry-run", action="store_true", help="print posts; send nothing, write no state")
+    ap.add_argument("--limit", type=int, help="cap the number of feed items (testing)")
+    args = ap.parse_args()
+    telegram.load_env()
+    t0 = time.time()
+    con = fetch.db()
+    try:
+        chat = os.environ.get("DIGEST_CHAT_ID", "")
+        if not args.dry_run and not chat:
+            raise SystemExit("DIGEST_CHAT_ID missing (put it in .env)")
+        since = fetch.last_send(con) or time.time() - config.DEFAULT_WINDOW_HOURS * 3600
+        all_items, status = fetch.fetch_all(fetch.load_feeds())
+        seen = {r[0] for r in con.execute("select url from seen")}
+        items = fetch.select_new(all_items, seen, since)
+        n_new = len(items)
+        if args.limit:
+            items = items[: args.limit]
+        batches = [items[i: i + config.BATCH_SIZE] for i in range(0, len(items), config.BATCH_SIZE)]
+
+        def run_batch(b: list[fetch.Item]) -> list[dict[str, Any]]:
+            try:
+                return agents.filter_batch(b)
+            except Exception as e:  # one bad batch must not sink the day, but say so
+                print(f"filter batch failed: {e}")
+                return []
+        with ThreadPoolExecutor(config.WORKERS) as ex:
+            results = list(ex.map(run_batch, batches))
+        rows = [{**r, "id": r["id"] + n * config.BATCH_SIZE} for n, rs in enumerate(results) for r in rs]
+        passed = [r for r in rows if r["relevant"] and r["score"] >= config.MIN_SCORE]
+        events = cluster(items, rows)
+        with ThreadPoolExecutor(config.WORKERS) as ex:
+            built = [b for b in ex.map(build_event, events) if b]
+        order = {s: i for i, s in enumerate(config.SECTORS)}
+        built.sort(key=lambda b: (order[b["sector"]], -b["score"]))
+        groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for b in built:
+            groups[b["sector"]].append(b)
+
+        if args.dry_run:
+            for sector, posts in groups.items():
+                print(f"\n===== {sector} ({len(posts)}) =====")
+                for p in posts:
+                    print(f"\n[image: {p['image']}] [merged: {len(p['links'])} sources]\n{p['caption']}\n")
+            if not built:
+                print("No relevant stories today")
+            print(f"stats: fetched={len(all_items)} new={n_new} used={len(items)} passed_filter={len(passed)} "
+                  f"events={len(events)} posted={len(built)} per_sector={dict(Counter(b['sector'] for b in built))} "
+                  f"wall={time.time() - t0:.0f}s")
+            return
+
+        if not built:
+            telegram.send_text(chat, "No relevant stories today")
+        for sector, posts in groups.items():
+            telegram.send_text(chat, f"<b>{sector}</b>")
+            time.sleep(config.SEND_DELAY)
+            for p in posts:
+                telegram.send_post(chat, p["caption"], p["image"])
+                fetch.mark_seen(con, p["links"])
+                time.sleep(config.SEND_DELAY)
+        fetch.mark_seen(con, [i.link for i in items])
+        fetch.set_last_send(con, t0)
+        bad = fetch.record_failures(con, status)
+        if bad:
+            telegram.dm_owner("Feeds failing 3+ days: " + ", ".join(bad))
+    except SystemExit:
+        raise
+    except Exception:
+        tb = traceback.format_exc()
+        print(tb)
+        if not args.dry_run:
+            try:
+                telegram.dm_owner("vc-news-digest failed:\n" + tb[-3500:])
+            except Exception:
+                pass
+        raise SystemExit(1) from None
+
+
+if __name__ == "__main__":
+    main()
