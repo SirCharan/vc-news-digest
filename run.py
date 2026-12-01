@@ -85,6 +85,8 @@ def main() -> None:
         since = fetch.last_send(con) or time.time() - config.DEFAULT_WINDOW_HOURS * 3600
         all_items, status = fetch.fetch_all(fetch.load_feeds())
         seen = {r[0] for r in con.execute("select url from seen")}
+        if config.HOURLY:
+            since -= config.HOURLY_LOOKBACK_HOURS * 3600  # seen table prevents repeats
         items = fetch.select_new(all_items, seen, since)
         n_new = len(items)
         if args.limit:

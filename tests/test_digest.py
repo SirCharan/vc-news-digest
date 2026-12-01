@@ -64,22 +64,24 @@ def test_validate_groups_rejects_overlap_and_bad_ids():
     assert validate_groups([[0, 9]], 4) == []
 
 
-def _drive(monkeypatch, tmp_path, argv, hourly, built):
+def _drive(monkeypatch, tmp_path, argv, hourly, built, pub=None, batches=None):
     """Run run.main with no network; returns (sent texts, sent posts, sqlite con)."""
+    tmp_path.mkdir(exist_ok=True)
     sent: list[str] = []
     posts: list[str] = []
     con = sqlite3.connect(tmp_path / "s.db")
     con.executescript("create table if not exists seen(url text primary key, ts real);"
                       "create table if not exists meta(k text primary key, v text);"
                       "create table if not exists feedfail(url text primary key, streak int);")
+    fetch.set_last_send(con, time.time())
     monkeypatch.setattr(fetch, "db", lambda: con)
     monkeypatch.setattr(telegram, "load_env", lambda: None)
     monkeypatch.setattr(telegram, "send_text", lambda chat, html, notify=True: sent.append(html))
     monkeypatch.setattr(telegram, "send_post", lambda chat, cap, img: posts.append(cap))
     monkeypatch.setattr(telegram, "dm_owner", lambda t: None)
     monkeypatch.setattr(fetch, "load_feeds", lambda: [])
-    monkeypatch.setattr(fetch, "fetch_all", lambda feeds: ([it("http://a"), it("http://b")], {}))
-    monkeypatch.setattr(run.agents, "filter_batch", lambda b: [])
+    monkeypatch.setattr(fetch, "fetch_all", lambda feeds: ([it("http://a", pub), it("http://b", pub)], {}))
+    monkeypatch.setattr(run.agents, "filter_batch", lambda b: batches.append(b) or [] if batches is not None else [])
     monkeypatch.setattr(run, "merge_events", lambda ev: ev)
     monkeypatch.setattr(run, "build_event", lambda ev: built)
     monkeypatch.setattr(run, "cluster", lambda items, rows: [{"sector": "New Businesses", "score": 5, "key": "k", "items": items}])
@@ -116,3 +118,10 @@ def test_seed_marks_seen_and_posts_nothing(monkeypatch, tmp_path):
     assert sent == [] and posts == []
     assert {r[0] for r in con.execute("select url from seen")} == {"http://a", "http://b"}
     assert fetch.last_send(con) is not None
+
+
+def test_hourly_lookback_picks_up_late_item(monkeypatch, tmp_path):
+    for hourly, want in ((True, 1), (False, 0)):
+        batches: list[list[fetch.Item]] = []
+        _drive(monkeypatch, tmp_path / str(hourly), [], hourly, None, pub=time.time() - 1800, batches=batches)
+        assert len(batches) == want

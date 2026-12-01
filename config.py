@@ -9,6 +9,7 @@ ENV_PATHS = [Path.home() / ".config/vm-bridge/env", ROOT / ".env"]
 MIN_SCORE = 4  # 0-10; the single knob to tighten after the trial
 BATCH_SIZE = 40
 WORKERS = 4
+HOURLY_LOOKBACK_HOURS = 6  # hourly mode: look this far behind last send for late-appearing items
 DEFAULT_WINDOW_HOURS = 36  # used when there is no last send yet
 HOURLY = bool(os.environ.get("DIGEST_HOURLY"))  # re-read in run.main once .env is loaded
 FEED_FAIL_DAYS = 3  # runs in a row; 24 in hourly mode
