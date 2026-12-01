@@ -54,7 +54,7 @@ def build_event(ev: dict[str, Any]) -> dict[str, Any] | None:
     ordered = [best] + [i for i in ev["items"] if i.link != best.link]
     links = list(dict.fromkeys((i.link, i.outlet) for i in ordered))
     links = [(o, u) for u, o in links]
-    tag = "#" + "".join(w for w in ev["sector"].replace("-", " ").title().split()) if ev["sector"] in config.THESIS or config.HOURLY else ""
+    tag = "#" + "".join(w for w in ev["sector"].replace("-", " ").title().split())
     caption = telegram.build_caption(post["headline"], post["summary"], post["why"], links, tag,
                                      "Paywalled: summary based on the blurb." if paywalled else "")
     return {"sector": ev["sector"], "caption": caption, "image": image, "links": [u for _, u in links], "score": ev["score"]}

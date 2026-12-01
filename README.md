@@ -3,8 +3,8 @@
 A job that pulls RSS feeds from Indian news outlets, asks a Claude Haiku filter agent which stories
 matter, asks a Haiku writer agent to write each post, and sends them to a Telegram group.
 
-Topics: AI data centres (India), new businesses in India, and five thesis sectors (Advanced Manufacturing,
-Semi-Con and Computing, Materials and Sustainability, Aerospace and Defense, Tech-Enabled Innovation).
+Topics: four India thesis sectors only (Advanced Manufacturing, Semi-Con and Computing,
+Materials and Sustainability, Aerospace and Defense). Everything else is filtered out.
 
 ## Run
 

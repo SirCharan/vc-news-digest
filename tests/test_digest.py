@@ -17,10 +17,10 @@ def it(link: str, pub: float | None = None) -> fetch.Item:
 def test_duplicates_merge_and_low_scores_drop():
     items = [it("http://a"), it("http://b"), it("http://c"), it("http://d")]
     rows = [
-        {"id": 0, "relevant": True, "india": True, "sector": "AI Data Centres", "score": 8.0, "event_key": "k1"},
-        {"id": 1, "relevant": True, "india": True, "sector": "AI Data Centres", "score": 6.0, "event_key": "k1"},
-        {"id": 2, "relevant": True, "india": True, "sector": "New Businesses", "score": 1.0, "event_key": "k2"},
-        {"id": 3, "relevant": False, "india": True, "sector": "New Businesses", "score": 9.0, "event_key": "k3"},
+        {"id": 0, "relevant": True, "india": True, "sector": "Semi-Con and Computing", "score": 8.0, "event_key": "k1"},
+        {"id": 1, "relevant": True, "india": True, "sector": "Semi-Con and Computing", "score": 6.0, "event_key": "k1"},
+        {"id": 2, "relevant": True, "india": True, "sector": "Advanced Manufacturing", "score": 1.0, "event_key": "k2"},
+        {"id": 3, "relevant": False, "india": True, "sector": "Advanced Manufacturing", "score": 9.0, "event_key": "k3"},
     ]
     events = run.cluster(items, rows)
     assert len(events) == 1
@@ -54,7 +54,7 @@ def test_merged_event_renders_every_distinct_link_by_outlet():
 
 def test_non_india_rows_do_not_become_events():
     items = [it("http://a")]
-    rows = [{"id": 0, "relevant": True, "india": False, "sector": "New Businesses", "score": 9.0,
+    rows = [{"id": 0, "relevant": True, "india": False, "sector": "Advanced Manufacturing", "score": 9.0,
              "event_key": "k"}]
     assert run.cluster(items, rows) == []
 
@@ -86,7 +86,7 @@ def _drive(monkeypatch, tmp_path, argv, hourly, built, pub=None, batches=None, c
     monkeypatch.setattr(run.agents, "filter_batch", lambda b: batches.append(b) or [] if batches is not None else [])
     monkeypatch.setattr(run, "merge_events", lambda ev: ev)
     monkeypatch.setattr(run, "build_event", lambda ev: run.agents.COSTS.append(cost) or built)
-    monkeypatch.setattr(run, "cluster", lambda items, rows: [{"sector": "New Businesses", "score": 5, "key": "k", "items": items}])
+    monkeypatch.setattr(run, "cluster", lambda items, rows: [{"sector": "Advanced Manufacturing", "score": 5, "key": "k", "items": items}])
     monkeypatch.setattr(run.time, "sleep", lambda s: None)
     monkeypatch.setattr(config, "HOURLY", False)
     monkeypatch.setattr(config, "FEED_FAIL_DAYS", 3)
@@ -101,7 +101,7 @@ def test_hourly_sends_no_empty_post_and_no_headers(monkeypatch, tmp_path):
     sent, posts, _ = _drive(monkeypatch, tmp_path, [], True, None)
     assert sent == [] and posts == []
     assert config.FEED_FAIL_DAYS == 24
-    built = {"sector": "New Businesses", "caption": "cap", "image": None, "links": ["http://a"], "score": 5}
+    built = {"sector": "Advanced Manufacturing", "caption": "cap", "image": None, "links": ["http://a"], "score": 5}
     sent, posts, _ = _drive(monkeypatch, tmp_path, [], True, built)
     assert [m for m in sent if "Cost" not in m] == [] and posts == ["cap"]
 
@@ -109,13 +109,13 @@ def test_hourly_sends_no_empty_post_and_no_headers(monkeypatch, tmp_path):
 def test_daily_still_sends_empty_notice_and_headers(monkeypatch, tmp_path):
     sent, _, _ = _drive(monkeypatch, tmp_path, [], False, None)
     assert sent == ["No relevant stories today"]
-    built = {"sector": "New Businesses", "caption": "cap", "image": None, "links": ["http://a"], "score": 5}
+    built = {"sector": "Advanced Manufacturing", "caption": "cap", "image": None, "links": ["http://a"], "score": 5}
     sent, posts, _ = _drive(monkeypatch, tmp_path, [], False, built)
-    assert [m for m in sent if "Cost" not in m] == ["<b>New Businesses</b>"] and posts == ["cap"]
+    assert [m for m in sent if "Cost" not in m] == ["<b>Advanced Manufacturing</b>"] and posts == ["cap"]
 
 
 def test_seed_marks_seen_and_posts_nothing(monkeypatch, tmp_path):
-    built = {"sector": "New Businesses", "caption": "cap", "image": None, "links": ["http://a"], "score": 5}
+    built = {"sector": "Advanced Manufacturing", "caption": "cap", "image": None, "links": ["http://a"], "score": 5}
     sent, posts, con = _drive(monkeypatch, tmp_path, ["--seed"], True, built)
     assert sent == [] and posts == []
     assert {r[0] for r in con.execute("select url from seen")} == {"http://a", "http://b"}
@@ -144,7 +144,7 @@ def test_cost_sums_across_calls_and_bad_values_count_zero(monkeypatch):
 
 
 def test_cost_line_sent_last_after_posts_and_resets(monkeypatch, tmp_path):
-    built = {"sector": "New Businesses", "caption": "cap", "image": None, "links": ["http://a"], "score": 5}
+    built = {"sector": "Advanced Manufacturing", "caption": "cap", "image": None, "links": ["http://a"], "score": 5}
     sent, posts, con = _drive(monkeypatch, tmp_path, [], True, built, cost=0.14)
     assert posts == ["cap"] and sent == ["Cost since last update: $0.14 (est.) · 1 run · 1 post"]
     assert con.execute("select count(*) from meta where k in ('cost','runs','posts')").fetchone()[0] == 0
@@ -153,7 +153,7 @@ def test_cost_line_sent_last_after_posts_and_resets(monkeypatch, tmp_path):
 def test_no_post_run_carries_cost_forward(monkeypatch, tmp_path):
     sent, _, _ = _drive(monkeypatch, tmp_path, [], True, None, cost=0.10)
     assert sent == []
-    built = {"sector": "New Businesses", "caption": "cap", "image": None, "links": ["http://b"], "score": 5}
+    built = {"sector": "Advanced Manufacturing", "caption": "cap", "image": None, "links": ["http://b"], "score": 5}
     sent, _, _ = _drive(monkeypatch, tmp_path, [], True, built, cost=0.05)
     assert sent == ["Cost since last update: $0.15 (est.) · 2 runs · 1 post"]
 

@@ -19,23 +19,16 @@ SUMMARY_MAX_WORDS = 25  # prompt asks for one sentence this long; validate_post 
 MIN_ARTICLE_CHARS = 600  # shorter extracts count as paywalled
 ARTICLE_CHARS = 6000
 
-# Output order: AI data centres, the five thesis sectors, then other new businesses.
+# Output order of the four thesis sectors.
 SECTORS = [
-    "AI Data Centres",
     "Advanced Manufacturing",
     "Semi-Con and Computing",
     "Materials and Sustainability",
     "Aerospace and Defense",
-    "Tech-Enabled Innovation",
-    "New Businesses",
 ]
-THESIS = SECTORS[1:6]
 SECTOR_NOTES = {
-    "AI Data Centres": "AI data centres in India only (capacity, campuses, GPUs clusters, power and cooling for them)",
-    "Advanced Manufacturing": "smart Industrial 4.0 automation; advanced precision component technologies; robotics, electronics and med-tech",
-    "Semi-Con and Computing": "next-gen AI core chip architectures; advanced logic and HPC development; semiconductors; data-centre ecosystem; edge computing",
-    "Materials and Sustainability": "advanced materials; net-zero carbon circular tech; storage technology; alternative energy systems",
+    "Advanced Manufacturing": "smart Industrial 4.0 automation; advanced precision component technologies; robotics, electronics manufacturing, med-tech devices",
+    "Semi-Con and Computing": "next-gen AI core chip architectures; advanced logic and HPC development; semiconductors (design, fabs, OSAT, equipment); data centre ecosystem including AI data centres; edge computing",
+    "Materials and Sustainability": "advanced materials; net-zero carbon and circular tech; storage technology (batteries, grid storage); alternative energy systems",
     "Aerospace and Defense": "aerospace components; strategic sovereign defence systems; drones; space tech",
-    "Tech-Enabled Innovation": "IP-led companies building differentiated industrial or consumer solutions with defensible moats",
-    "New Businesses": "new businesses in India, any sector: funding rounds, new launches, corporate new ventures, policy and sector shifts",
 }

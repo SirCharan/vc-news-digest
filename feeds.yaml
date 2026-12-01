@@ -5,6 +5,11 @@ feeds:
   - {outlet: Economic Times, url: "https://economictimes.indiatimes.com/tech/rssfeeds/13357270.cms"}
   - {outlet: Economic Times, url: "https://economictimes.indiatimes.com/industry/rssfeeds/13352306.cms"}
   - {outlet: Economic Times, url: "https://economictimes.indiatimes.com/news/economy/rssfeeds/1373380680.cms"}
+  - {outlet: Economic Times, url: "https://economictimes.indiatimes.com/news/defence/rssfeeds/46687796.cms"}
+  - {outlet: Economic Times, url: "https://economictimes.indiatimes.com/industry/renewables/rssfeeds/81585238.cms"}
+  - {outlet: Economic Times, url: "https://economictimes.indiatimes.com/industry/energy/rssfeeds/13358350.cms"}
+  - {outlet: Economic Times, url: "https://economictimes.indiatimes.com/industry/indl-goods/svs/rssfeeds/13357688.cms"}
+  - {outlet: Economic Times, url: "https://economictimes.indiatimes.com/tech/technology/rssfeeds/78570561.cms"}
   - {outlet: Times of India, url: "https://timesofindia.indiatimes.com/rssfeedstopstories.cms"}
   - {outlet: Times of India, url: "https://timesofindia.indiatimes.com/rssfeeds/1898055.cms"}
   - {outlet: Mint, url: "https://www.livemint.com/rss/companies"}
@@ -21,9 +26,6 @@ feeds:
   - {outlet: BusinessLine, url: "https://www.thehindubusinessline.com/companies/feeder/default.rss"}
   - {outlet: BusinessLine, url: "https://www.thehindubusinessline.com/economy/feeder/default.rss"}
   - {outlet: BusinessLine, url: "https://www.thehindubusinessline.com/info-tech/feeder/default.rss"}
-  - {outlet: Inc42, url: "https://inc42.com/feed/"}
-  - {outlet: YourStory, url: "https://yourstory.com/feed"}
-  - {outlet: Entrackr, url: "https://entrackr.com/rss"}
   - {outlet: The Ken, url: "https://the-ken.com/feed/"}
   - {outlet: The Hindu, url: "https://www.thehindu.com/business/feeder/default.rss"}
   - {outlet: The Hindu, url: "https://www.thehindu.com/business/Industry/feeder/default.rss"}

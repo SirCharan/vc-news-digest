@@ -77,11 +77,16 @@ Topics (assign each item at most one sector, the best fit):
 INDIA ONLY, for every topic and sector: a story qualifies only if it is about India, an Indian company, \
 or a foreign player's activity in India. Set "india": true only then. A story with no India connection \
 (e.g. a foreign company's product launch abroad) gets india=false and relevant=false, whatever its sector.
-Be loose on borderline India stories. Mark relevant=false for sport, entertainment, crime, politics, \
-markets commentary. For each relevant item give score 0-10 (10 = \
-squarely on topic and important). Give every item an event_key: a short kebab-case slug of the \
+STRICT FIT: a story passes only if it is squarely about a company, technology, deal, funding round, \
+policy or project inside one of the sectors above. If it does not clearly fit one, set relevant=false and \
+score 0. When unsure, exclude. These ALWAYS get relevant=false and score 0, even if the company is Indian \
+and well funded: consumer internet and consumer brands (D2C, quick commerce, food delivery, e-commerce, \
+marketplaces, travel, mobility apps), fintech, lending, payments and broking apps, edtech, gaming, media \
+and entertainment, generic SaaS or IT services with no hardware or deep-tech IP, startup funding rounds \
+outside the sectors above, stock-market and earnings commentary, sport, crime, politics. For each relevant \
+item give score 0-10 (10 = squarely on topic and important). Give every item an event_key: a short kebab-case slug of the \
 underlying event (e.g. "adani-google-vizag-datacentre-2026") so the same event reported by different \
-outlets gets the same key. Use sector "New Businesses" when unsure but relevant.
+outlets gets the same key.
 
 Reply with ONLY a JSON array, one object per item: \
 {{"id": <int>, "india": <bool>, "relevant": <bool>, "sector": "<one of the sector names above>", "score": <0-10>, "event_key": "<slug>"}}
