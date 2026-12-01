@@ -116,6 +116,12 @@ def main() -> None:
         for b in built:
             groups[b["sector"]].append(b)
 
+        def stats(posted: int) -> str:
+            return (f"stats: fetched={len(all_items)} new={n_new} used={len(items)} passed_filter={len(passed)} "
+                    f"dropped_no_india={len(no_india)} events_after_batch_merge={len(batch_events)} "
+                    f"events_after_final_merge={len(events)} posted={posted} per_sector={dict(Counter(b['sector'] for b in built))} "
+                    f"cost=${cost:.4f} wall={time.time() - t0:.0f}s")
+
         if args.dry_run:
             for r_ in no_india:
                 print(f"NO-INDIA DROPPED: {items[r_['id']].title}")
@@ -125,14 +131,12 @@ def main() -> None:
                     print(f"\n[image: {p['image']}] [merged: {len(p['links'])} sources]\n{p['caption']}\n")
             if not built and not config.HOURLY:
                 print("No relevant stories today")
-            print(f"stats: fetched={len(all_items)} new={n_new} used={len(items)} passed_filter={len(passed)} "
-                  f"dropped_no_india={len(no_india)} events_after_batch_merge={len(batch_events)} "
-                  f"events_after_final_merge={len(events)} posted={len(built)} per_sector={dict(Counter(b['sector'] for b in built))} "
-                  f"cost=${cost:.4f} wall={time.time() - t0:.0f}s")
+            print(stats(len(built)))
             return
 
         fetch.meta_add(con, "cost", cost)  # before sending so a mid-send failure still records it
         fetch.meta_add(con, "runs", 1)
+        sent_n = 0
         if not built and not config.HOURLY:
             telegram.send_text(chat, "No relevant stories today")
         for sector, posts in groups.items():
@@ -143,6 +147,7 @@ def main() -> None:
                 telegram.send_post(chat, p["caption"], p["image"])
                 fetch.mark_seen(con, p["links"])
                 fetch.meta_add(con, "posts", 1)
+                sent_n += 1
                 time.sleep(config.SEND_DELAY)
         fetch.mark_seen(con, [i.link for i in items])
         fetch.set_last_send(con, t0)
@@ -156,6 +161,7 @@ def main() -> None:
             for k in ("cost", "runs", "posts"):
                 con.execute("delete from meta where k=?", (k,))
             con.commit()
+        print(stats(sent_n))
     except SystemExit:
         raise
     except Exception:
