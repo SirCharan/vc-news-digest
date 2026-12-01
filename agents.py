@@ -100,6 +100,10 @@ def validate_post(o: Any) -> dict[str, str] | None:
         if not isinstance(v, str) or not v.strip():
             return None
         v = re.sub(r"\s+", " ", v).strip()
+        if k == "summary":  # safety net: one sentence only, never cut mid-sentence
+            first = re.split(r"(?<=[.!?])\s+", v)[0]
+            if first != v or len(v.split()) > config.SUMMARY_MAX_WORDS + 5:
+                v = first
         out[k] = v if len(v) <= cap else v[:cap].rsplit(" ", 1)[0].rstrip(",;:") + "…"
     return out
 
@@ -108,8 +112,8 @@ def write_post(title: str, text: str, paywalled: bool) -> dict[str, str] | None:
     prompt = f"""You write posts for a venture capital analyst's Telegram feed about Indian news.
 {DATA_RULE}
 
-From the article below write: "headline" (plain, factual, under 120 chars), "summary" (exactly two \
-sentences with the key numbers: amounts, capacities, dates, names), "why" (one sentence on why this \
+From the article below write: "headline" (plain, factual, under 120 chars), "summary" (ONE sentence of at most \
+{config.SUMMARY_MAX_WORDS} words that still carries the single most important number or name), "why" (one sentence on why this \
 matters to a VC investor). Plain text only, no markdown or HTML. Use only facts in the article.
 {"Only the headline and blurb are available, so say only what they support." if paywalled else ""}
 

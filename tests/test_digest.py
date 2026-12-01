@@ -154,3 +154,12 @@ def test_no_post_run_carries_cost_forward(monkeypatch, tmp_path):
     built = {"sector": "New Businesses", "caption": "cap", "image": None, "links": ["http://b"], "score": 5}
     sent, _, _ = _drive(monkeypatch, tmp_path, [], True, built, cost=0.05)
     assert sent == ["Cost since last update: $0.15 (est.) · 2 runs · 1 post"]
+
+
+def test_validate_post_keeps_first_sentence_of_long_summary():
+    from agents import validate_post
+    base = {"headline": "H", "why": "W"}
+    two = validate_post({**base, "summary": "Acme raised $5m. It will build plants."})
+    assert two is not None and two["summary"] == "Acme raised $5m."
+    short = validate_post({**base, "summary": "Acme raised $5m"})
+    assert short is not None and short["summary"] == "Acme raised $5m"

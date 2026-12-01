@@ -15,6 +15,7 @@ HOURLY = bool(os.environ.get("DIGEST_HOURLY"))  # re-read in run.main once .env 
 FEED_FAIL_DAYS = 3  # runs in a row; 24 in hourly mode
 SEND_DELAY = 3.0
 CAPTION_LIMIT = 1024
+SUMMARY_MAX_WORDS = 25  # prompt asks for one sentence this long; validate_post trims past ~+5
 MIN_ARTICLE_CHARS = 600  # shorter extracts count as paywalled
 ARTICLE_CHARS = 6000
 
