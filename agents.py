@@ -91,6 +91,20 @@ Items:
     return validate_filter(extract_json(call_claude(prompt)), len(items))
 
 
+ABBREVIATIONS = ("rs", "pvt", "ltd", "inc", "co", "corp", "dr", "mr", "mrs", "ms", "no", "vs", "st", "u.s", "u.k",
+                 "approx", "eg", "ie", "etc", "jr", "sr", "mt", "prof")
+
+
+def first_sentence(s: str) -> str:
+    """Text up to the first real sentence end: .!? + space + capital or quote, not after an abbreviation or initial."""
+    for m in re.finditer(r"[.!?](?=\s+[\"'“‘(]*[A-Z])", s):
+        word = s[: m.start()].split()[-1].lstrip("\"'“‘(").lower() if s[: m.start()].split() else ""
+        if m.group() == "." and (word in ABBREVIATIONS or (len(word) == 1 and word.isalpha())):
+            continue
+        return s[: m.end()]
+    return s
+
+
 def validate_post(o: Any) -> dict[str, str] | None:
     if not isinstance(o, dict):
         return None
@@ -101,7 +115,7 @@ def validate_post(o: Any) -> dict[str, str] | None:
             return None
         v = re.sub(r"\s+", " ", v).strip()
         if k == "summary":  # safety net: one sentence only, never cut mid-sentence
-            first = re.split(r"(?<=[.!?])\s+", v)[0]
+            first = first_sentence(v)
             if first != v or len(v.split()) > config.SUMMARY_MAX_WORDS + 5:
                 v = first
         out[k] = v if len(v) <= cap else v[:cap].rsplit(" ", 1)[0].rstrip(",;:") + "…"

@@ -2,6 +2,8 @@ import sqlite3
 import time
 from html import unescape
 
+import pytest
+
 import config
 import fetch
 import run
@@ -156,10 +158,20 @@ def test_no_post_run_carries_cost_forward(monkeypatch, tmp_path):
     assert sent == ["Cost since last update: $0.15 (est.) · 2 runs · 1 post"]
 
 
+@pytest.mark.parametrize("text", [
+    "The firm raised Rs. 500 crore from investors.",
+    "Tata Electronics Pvt. Ltd. will build a fab in Gujarat.",
+    "N. Chandrasekaran said the U.S. unit will list in 2027.",
+    "Revenue grew 12.5% to Rs. 4,200 crore.",
+])
+def test_validate_post_keeps_one_sentence_summary_intact(text):
+    from agents import validate_post
+    out = validate_post({"headline": "H", "why": "W", "summary": text})
+    assert out is not None and out["summary"] == text
+
+
 def test_validate_post_keeps_first_sentence_of_long_summary():
     from agents import validate_post
-    base = {"headline": "H", "why": "W"}
-    two = validate_post({**base, "summary": "Acme raised $5m. It will build plants."})
-    assert two is not None and two["summary"] == "Acme raised $5m."
-    short = validate_post({**base, "summary": "Acme raised $5m"})
-    assert short is not None and short["summary"] == "Acme raised $5m"
+    two = "Adani will invest $5 billion in data centres. The first site opens in 2027."
+    out = validate_post({"headline": "H", "why": "W", "summary": two})
+    assert out is not None and out["summary"] == "Adani will invest $5 billion in data centres."
