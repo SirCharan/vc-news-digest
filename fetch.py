@@ -44,6 +44,15 @@ def set_last_send(con: sqlite3.Connection, ts: float) -> None:
     con.commit()
 
 
+def meta_add(con: sqlite3.Connection, k: str, d: float) -> float:
+    """Add d to a numeric meta value (missing = 0); returns the new value."""
+    row = con.execute("select v from meta where k=?", (k,)).fetchone()
+    v = (float(row[0]) if row else 0.0) + d
+    con.execute("insert or replace into meta values(?, ?)", (k, str(v)))
+    con.commit()
+    return v
+
+
 def mark_seen(con: sqlite3.Connection, urls: list[str]) -> None:
     con.executemany("insert or ignore into seen values(?, ?)", [(u, time.time()) for u in urls])
     con.commit()

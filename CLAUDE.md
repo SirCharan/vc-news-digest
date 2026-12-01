@@ -12,6 +12,8 @@ Telegram group. It runs hourly on a VM under `vc-news-digest.timer`, so a change
 - `feeds.yaml`: the feed list
 - `tests/test_digest.py`: tests, no network
 
+After a run that posts, one silent cost line (`$ (est.)`, runs, posts since the last one) goes to the group.
+
 Gate: `uv run ruff check && uv run mypy && uv run pytest`
 Check a change: `uv run python run.py --dry-run --limit 3`
 

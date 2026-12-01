@@ -71,6 +71,7 @@ def main() -> None:
     if config.HOURLY:
         config.FEED_FAIL_DAYS = 24
     t0 = time.time()
+    agents.COSTS.clear()
     con = fetch.db()
     try:
         if args.seed:
@@ -108,6 +109,7 @@ def main() -> None:
         events = merge_events(batch_events)
         with ThreadPoolExecutor(config.WORKERS) as ex:
             built = [b for b in ex.map(build_event, events) if b]
+        cost = sum(agents.COSTS)
         order = {s: i for i, s in enumerate(config.SECTORS)}
         built.sort(key=lambda b: (order[b["sector"]], -b["score"]))
         groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -126,9 +128,11 @@ def main() -> None:
             print(f"stats: fetched={len(all_items)} new={n_new} used={len(items)} passed_filter={len(passed)} "
                   f"dropped_no_india={len(no_india)} events_after_batch_merge={len(batch_events)} "
                   f"events_after_final_merge={len(events)} posted={len(built)} per_sector={dict(Counter(b['sector'] for b in built))} "
-                  f"wall={time.time() - t0:.0f}s")
+                  f"cost=${cost:.4f} wall={time.time() - t0:.0f}s")
             return
 
+        fetch.meta_add(con, "cost", cost)  # before sending so a mid-send failure still records it
+        fetch.meta_add(con, "runs", 1)
         if not built and not config.HOURLY:
             telegram.send_text(chat, "No relevant stories today")
         for sector, posts in groups.items():
@@ -138,12 +142,20 @@ def main() -> None:
             for p in posts:
                 telegram.send_post(chat, p["caption"], p["image"])
                 fetch.mark_seen(con, p["links"])
+                fetch.meta_add(con, "posts", 1)
                 time.sleep(config.SEND_DELAY)
         fetch.mark_seen(con, [i.link for i in items])
         fetch.set_last_send(con, t0)
         bad = fetch.record_failures(con, status)
         if bad:
             telegram.dm_owner(f"Feeds failing {config.FEED_FAIL_DAYS}+ {'runs' if config.HOURLY else 'days'}: " + ", ".join(bad))
+        if built:
+            tot, runs, npost = (fetch.meta_add(con, k, 0) for k in ("cost", "runs", "posts"))
+            telegram.send_text(chat, f"Cost since last update: ${tot:.2f} (est.) · {runs:.0f} run{'' if runs == 1 else 's'}"
+                               f" · {npost:.0f} post{'' if npost == 1 else 's'}", notify=False)
+            for k in ("cost", "runs", "posts"):
+                con.execute("delete from meta where k=?", (k,))
+            con.commit()
     except SystemExit:
         raise
     except Exception:

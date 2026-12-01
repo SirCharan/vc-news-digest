@@ -21,12 +21,17 @@ def _wrap(text: str) -> str:
     return "<data>\n" + text.replace("<data>", "").replace("</data>", "") + "\n</data>"
 
 
+COSTS: list[float] = []  # total_cost_usd of every call this run (list.append is thread-safe)
+
+
 def call_claude(prompt: str, timeout: int = 300) -> str:
     with tempfile.TemporaryDirectory() as cwd:  # empty cwd: no project context to load
         p = subprocess.run(CMD, input=prompt, capture_output=True, text=True, timeout=timeout, cwd=cwd)
     if p.returncode != 0:
         raise RuntimeError(f"claude exited {p.returncode}: {p.stderr[:500]}")
     out = json.loads(p.stdout)
+    c = out.get("total_cost_usd")
+    COSTS.append(float(c) if isinstance(c, (int, float)) and not isinstance(c, bool) else 0.0)
     if out.get("is_error"):
         raise RuntimeError(f"claude error: {str(out.get('result'))[:500]}")
     return str(out["result"])

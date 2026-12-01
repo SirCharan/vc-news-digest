@@ -64,7 +64,7 @@ def test_validate_groups_rejects_overlap_and_bad_ids():
     assert validate_groups([[0, 9]], 4) == []
 
 
-def _drive(monkeypatch, tmp_path, argv, hourly, built, pub=None, batches=None):
+def _drive(monkeypatch, tmp_path, argv, hourly, built, pub=None, batches=None, cost=0.0):
     """Run run.main with no network; returns (sent texts, sent posts, sqlite con)."""
     tmp_path.mkdir(exist_ok=True)
     sent: list[str] = []
@@ -83,7 +83,7 @@ def _drive(monkeypatch, tmp_path, argv, hourly, built, pub=None, batches=None):
     monkeypatch.setattr(fetch, "fetch_all", lambda feeds: ([it("http://a", pub), it("http://b", pub)], {}))
     monkeypatch.setattr(run.agents, "filter_batch", lambda b: batches.append(b) or [] if batches is not None else [])
     monkeypatch.setattr(run, "merge_events", lambda ev: ev)
-    monkeypatch.setattr(run, "build_event", lambda ev: built)
+    monkeypatch.setattr(run, "build_event", lambda ev: run.agents.COSTS.append(cost) or built)
     monkeypatch.setattr(run, "cluster", lambda items, rows: [{"sector": "New Businesses", "score": 5, "key": "k", "items": items}])
     monkeypatch.setattr(run.time, "sleep", lambda s: None)
     monkeypatch.setattr(config, "HOURLY", False)
@@ -101,7 +101,7 @@ def test_hourly_sends_no_empty_post_and_no_headers(monkeypatch, tmp_path):
     assert config.FEED_FAIL_DAYS == 24
     built = {"sector": "New Businesses", "caption": "cap", "image": None, "links": ["http://a"], "score": 5}
     sent, posts, _ = _drive(monkeypatch, tmp_path, [], True, built)
-    assert sent == [] and posts == ["cap"]
+    assert [m for m in sent if "Cost" not in m] == [] and posts == ["cap"]
 
 
 def test_daily_still_sends_empty_notice_and_headers(monkeypatch, tmp_path):
@@ -109,7 +109,7 @@ def test_daily_still_sends_empty_notice_and_headers(monkeypatch, tmp_path):
     assert sent == ["No relevant stories today"]
     built = {"sector": "New Businesses", "caption": "cap", "image": None, "links": ["http://a"], "score": 5}
     sent, posts, _ = _drive(monkeypatch, tmp_path, [], False, built)
-    assert sent == ["<b>New Businesses</b>"] and posts == ["cap"]
+    assert [m for m in sent if "Cost" not in m] == ["<b>New Businesses</b>"] and posts == ["cap"]
 
 
 def test_seed_marks_seen_and_posts_nothing(monkeypatch, tmp_path):
@@ -125,3 +125,32 @@ def test_hourly_lookback_picks_up_late_item(monkeypatch, tmp_path):
         batches: list[list[fetch.Item]] = []
         _drive(monkeypatch, tmp_path / str(hourly), [], hourly, None, pub=time.time() - 1800, batches=batches)
         assert len(batches) == want
+
+
+def test_cost_sums_across_calls_and_bad_values_count_zero(monkeypatch):
+    class P:
+        returncode = 0
+        stderr = ""
+        def __init__(self, c):
+            self.stdout = f'{{"result": "x", "total_cost_usd": {c}}}'
+    agents_mod = run.agents
+    agents_mod.COSTS.clear()
+    for c in ("0.25", '"oops"', "null", "0.5"):
+        monkeypatch.setattr(agents_mod.subprocess, "run", lambda *a, c=c, **k: P(c))
+        agents_mod.call_claude("p")
+    assert sum(agents_mod.COSTS) == 0.75
+
+
+def test_cost_line_sent_last_after_posts_and_resets(monkeypatch, tmp_path):
+    built = {"sector": "New Businesses", "caption": "cap", "image": None, "links": ["http://a"], "score": 5}
+    sent, posts, con = _drive(monkeypatch, tmp_path, [], True, built, cost=0.14)
+    assert posts == ["cap"] and sent == ["Cost since last update: $0.14 (est.) · 1 run · 1 post"]
+    assert con.execute("select count(*) from meta where k in ('cost','runs','posts')").fetchone()[0] == 0
+
+
+def test_no_post_run_carries_cost_forward(monkeypatch, tmp_path):
+    sent, _, _ = _drive(monkeypatch, tmp_path, [], True, None, cost=0.10)
+    assert sent == []
+    built = {"sector": "New Businesses", "caption": "cap", "image": None, "links": ["http://b"], "score": 5}
+    sent, _, _ = _drive(monkeypatch, tmp_path, [], True, built, cost=0.05)
+    assert sent == ["Cost since last update: $0.15 (est.) · 2 runs · 1 post"]

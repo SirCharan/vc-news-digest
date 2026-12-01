@@ -15,7 +15,8 @@ Semi-Con and Computing, Materials and Sustainability, Aerospace and Defense, Tec
 
 Config: `TELEGRAM_BOT_TOKEN` and `OWNER_CHAT_ID` come from `/etc/vm-bridge/env` (systemd) or
 `~/.config/vm-bridge/env`; the chat id goes in an untracked `.env` as `DIGEST_CHAT_ID`. `MIN_SCORE` in
-`config.py` is the knob for how loose the filter is. Failures DM the owner, never the group.
+`config.py` is the knob for how loose the filter is. Failures DM the owner, never the group. After a run that posts, one silent line reports the Haiku cost since the last
+line (`Cost since last update: $0.14 (est.) · 3 runs · 5 posts`); the figure is the CLI's API-equivalent estimate, not a bill.
 
 Deploy: runs hourly on a Linux VM as `ubuntu` in `/home/ubuntu/vc-news-digest`. Copy `systemd/*` to
 `/etc/systemd/system`, run `uv run python run.py --seed` once, then `systemctl enable --now vc-news-digest.timer`.
