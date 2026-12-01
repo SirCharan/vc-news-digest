@@ -175,3 +175,29 @@ def test_validate_post_keeps_first_sentence_of_long_summary():
     two = "Adani will invest $5 billion in data centres. The first site opens in 2027."
     out = validate_post({"headline": "H", "why": "W", "summary": two})
     assert out is not None and out["summary"] == "Adani will invest $5 billion in data centres."
+
+
+def test_tg_retries_transient_network_errors(monkeypatch):
+    import io
+    import urllib.error
+
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "t")
+    monkeypatch.setattr(telegram.time, "sleep", lambda s: None)
+    calls = []
+
+    def flaky(fail: int):
+        def urlopen(req, timeout=None):
+            calls.append(1)
+            if len(calls) <= fail:
+                raise urllib.error.URLError(ConnectionResetError(104, "Connection reset by peer"))
+            return io.BytesIO(b'{"ok": true, "result": {"id": 1}}')
+        return urlopen
+
+    monkeypatch.setattr(telegram.urllib.request, "urlopen", flaky(2))
+    assert telegram.tg("sendMessage", chat_id="1") == {"id": 1}
+    assert len(calls) == 3
+    calls.clear()
+    monkeypatch.setattr(telegram.urllib.request, "urlopen", flaky(99))
+    with pytest.raises(urllib.error.URLError):
+        telegram.tg("sendMessage", chat_id="1")
+    assert len(calls) == 4

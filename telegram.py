@@ -7,6 +7,7 @@ import urllib.parse
 import urllib.request
 from html import escape
 from pathlib import Path
+from typing import Any
 
 import config
 
@@ -26,13 +27,25 @@ class ChatMigrated(RuntimeError):
     pass
 
 
+def _open(req: urllib.request.Request) -> Any:
+    """urlopen with retries on transient network errors (HTTP errors pass through)."""
+    for delay in (2, 5, 10):
+        try:
+            return urllib.request.urlopen(req, timeout=60)
+        except urllib.error.HTTPError:
+            raise
+        except (urllib.error.URLError, ConnectionError, TimeoutError):
+            time.sleep(delay)
+    return urllib.request.urlopen(req, timeout=60)
+
+
 def tg(method: str, **params: object) -> dict:
     token = os.environ["TELEGRAM_BOT_TOKEN"]
     data = urllib.parse.urlencode({k: v for k, v in params.items() if v is not None}).encode()
     for _ in range(3):
         req = urllib.request.Request(f"https://api.telegram.org/bot{token}/{method}", data=data)
         try:
-            with urllib.request.urlopen(req, timeout=60) as r:
+            with _open(req) as r:
                 out = json.load(r)
         except urllib.error.HTTPError as e:
             out = json.loads(e.read() or b"{}")
