@@ -1,0 +1,13 @@
+[Unit]
+Description=VC news digest (RSS -> Haiku -> Telegram)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/vc-news-digest
+EnvironmentFile=/etc/vm-bridge/env
+Environment=PATH=/home/ubuntu/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/ubuntu/.local/bin/uv run python run.py
+TimeoutStartSec=1500

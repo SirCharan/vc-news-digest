@@ -1,7 +1,7 @@
 # vc-news-digest
 
-A daily job that pulls RSS feeds from Indian news outlets, asks a Claude Haiku filter agent which stories
-matter, asks a Haiku writer agent to write each post, and sends them to a private Telegram channel.
+A job that pulls RSS feeds from Indian news outlets, asks a Claude Haiku filter agent which stories
+matter, asks a Haiku writer agent to write each post, and sends them to a Telegram group.
 
 Topics: AI data centres (India), new businesses in India, and five thesis sectors (Advanced Manufacturing,
 Semi-Con and Computing, Materials and Sustainability, Aerospace and Defense, Tech-Enabled Innovation).
@@ -11,11 +11,16 @@ Semi-Con and Computing, Materials and Sustainability, Aerospace and Defense, Tec
     uv sync
     uv run python run.py --dry-run [--limit N]   # prints posts, sends nothing, writes no state
     uv run python run.py                         # live send
+    uv run python run.py --seed                  # mark all current items seen, post nothing (first deploy)
 
-Config: `TELEGRAM_BOT_TOKEN` and `OWNER_CHAT_ID` come from `~/.config/vm-bridge/env`; the channel id goes in an
-untracked `.env` as `DIGEST_CHAT_ID`. `MIN_SCORE` in `config.py` is the knob for how loose the filter is.
-Failures DM the owner, never the channel. `launchd/com.ck.vc-news-digest.plist` runs it at 08:00 (copy it to
-`~/Library/LaunchAgents` and load it yourself).
+Config: `TELEGRAM_BOT_TOKEN` and `OWNER_CHAT_ID` come from `/etc/vm-bridge/env` (systemd) or
+`~/.config/vm-bridge/env`; the chat id goes in an untracked `.env` as `DIGEST_CHAT_ID`. `MIN_SCORE` in
+`config.py` is the knob for how loose the filter is. Failures DM the owner, never the group.
+
+Deploy: runs hourly on a Linux VM as `ubuntu` in `/home/ubuntu/vc-news-digest`. Copy `systemd/*` to
+`/etc/systemd/system`, run `uv run python run.py --seed` once, then `systemctl enable --now vc-news-digest.timer`.
+Set `DIGEST_HOURLY=1` in `.env` for hourly mode: no "no stories" post, no sector headers (every post carries a
+sector hashtag), and the feed-failure alert fires after 24 runs instead of 3. Without it the daily behaviour applies.
 
 Both agents run as `claude -p --model haiku --output-format json --tools "" ...` (no tools), and all feed and
 article text is passed inside `<data>` delimiters and treated as untrusted; replies are validated and dropped

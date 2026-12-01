@@ -1,3 +1,4 @@
+import sqlite3
 import time
 from html import unescape
 
@@ -61,3 +62,57 @@ def test_validate_groups_rejects_overlap_and_bad_ids():
     assert validate_groups([[0, 1], [2, 3]], 4) == [[0, 1], [2, 3]]
     assert validate_groups([[0, 1], [1, 2]], 4) == []
     assert validate_groups([[0, 9]], 4) == []
+
+
+def _drive(monkeypatch, tmp_path, argv, hourly, built):
+    """Run run.main with no network; returns (sent texts, sent posts, sqlite con)."""
+    sent: list[str] = []
+    posts: list[str] = []
+    con = sqlite3.connect(tmp_path / "s.db")
+    con.executescript("create table if not exists seen(url text primary key, ts real);"
+                      "create table if not exists meta(k text primary key, v text);"
+                      "create table if not exists feedfail(url text primary key, streak int);")
+    monkeypatch.setattr(fetch, "db", lambda: con)
+    monkeypatch.setattr(telegram, "load_env", lambda: None)
+    monkeypatch.setattr(telegram, "send_text", lambda chat, html, notify=True: sent.append(html))
+    monkeypatch.setattr(telegram, "send_post", lambda chat, cap, img: posts.append(cap))
+    monkeypatch.setattr(telegram, "dm_owner", lambda t: None)
+    monkeypatch.setattr(fetch, "load_feeds", lambda: [])
+    monkeypatch.setattr(fetch, "fetch_all", lambda feeds: ([it("http://a"), it("http://b")], {}))
+    monkeypatch.setattr(run.agents, "filter_batch", lambda b: [])
+    monkeypatch.setattr(run, "merge_events", lambda ev: ev)
+    monkeypatch.setattr(run, "build_event", lambda ev: built)
+    monkeypatch.setattr(run, "cluster", lambda items, rows: [{"sector": "New Businesses", "score": 5, "key": "k", "items": items}])
+    monkeypatch.setattr(run.time, "sleep", lambda s: None)
+    monkeypatch.setattr(config, "HOURLY", False)
+    monkeypatch.setattr(config, "FEED_FAIL_DAYS", 3)
+    monkeypatch.setenv("DIGEST_CHAT_ID", "c")
+    monkeypatch.setenv("DIGEST_HOURLY", "1" if hourly else "")
+    monkeypatch.setattr("sys.argv", ["run.py", *argv])
+    run.main()
+    return sent, posts, con
+
+
+def test_hourly_sends_no_empty_post_and_no_headers(monkeypatch, tmp_path):
+    sent, posts, _ = _drive(monkeypatch, tmp_path, [], True, None)
+    assert sent == [] and posts == []
+    assert config.FEED_FAIL_DAYS == 24
+    built = {"sector": "New Businesses", "caption": "cap", "image": None, "links": ["http://a"], "score": 5}
+    sent, posts, _ = _drive(monkeypatch, tmp_path, [], True, built)
+    assert sent == [] and posts == ["cap"]
+
+
+def test_daily_still_sends_empty_notice_and_headers(monkeypatch, tmp_path):
+    sent, _, _ = _drive(monkeypatch, tmp_path, [], False, None)
+    assert sent == ["No relevant stories today"]
+    built = {"sector": "New Businesses", "caption": "cap", "image": None, "links": ["http://a"], "score": 5}
+    sent, posts, _ = _drive(monkeypatch, tmp_path, [], False, built)
+    assert sent == ["<b>New Businesses</b>"] and posts == ["cap"]
+
+
+def test_seed_marks_seen_and_posts_nothing(monkeypatch, tmp_path):
+    built = {"sector": "New Businesses", "caption": "cap", "image": None, "links": ["http://a"], "score": 5}
+    sent, posts, con = _drive(monkeypatch, tmp_path, ["--seed"], True, built)
+    assert sent == [] and posts == []
+    assert {r[0] for r in con.execute("select url from seen")} == {"http://a", "http://b"}
+    assert fetch.last_send(con) is not None

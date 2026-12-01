@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).parent
@@ -9,7 +10,8 @@ MIN_SCORE = 4  # 0-10; the single knob to tighten after the trial
 BATCH_SIZE = 40
 WORKERS = 4
 DEFAULT_WINDOW_HOURS = 36  # used when there is no last send yet
-FEED_FAIL_DAYS = 3
+HOURLY = bool(os.environ.get("DIGEST_HOURLY"))  # re-read in run.main once .env is loaded
+FEED_FAIL_DAYS = 3  # runs in a row; 24 in hourly mode
 SEND_DELAY = 3.0
 CAPTION_LIMIT = 1024
 MIN_ARTICLE_CHARS = 600  # shorter extracts count as paywalled

@@ -22,6 +22,10 @@ def load_env(paths: list[Path] = config.ENV_PATHS) -> None:
                 os.environ.setdefault(k.strip(), v.strip().strip("\"'"))
 
 
+class ChatMigrated(RuntimeError):
+    pass
+
+
 def tg(method: str, **params: object) -> dict:
     token = os.environ["TELEGRAM_BOT_TOKEN"]
     data = urllib.parse.urlencode({k: v for k, v in params.items() if v is not None}).encode()
@@ -37,6 +41,10 @@ def tg(method: str, **params: object) -> dict:
                 continue
         if out.get("ok"):
             return out["result"]
+        new = out.get("parameters", {}).get("migrate_to_chat_id")
+        if new:
+            dm_owner(f"Digest group was upgraded to a supergroup. Set DIGEST_CHAT_ID={new} in .env.")
+            raise ChatMigrated(f"telegram {method}: chat migrated to {new}; DIGEST_CHAT_ID must be updated")
         raise RuntimeError(f"telegram {method}: {out.get('description')}")
     raise RuntimeError(f"telegram {method}: rate limited")
 
@@ -89,6 +97,8 @@ def send_post(chat_id: str, caption: str, image: str | None) -> None:
         try:
             tg("sendPhoto", chat_id=chat_id, photo=image, caption=caption, parse_mode="HTML")
             return
+        except ChatMigrated:
+            raise
         except RuntimeError:
             pass
     send_text(chat_id, caption)

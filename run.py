@@ -54,7 +54,7 @@ def build_event(ev: dict[str, Any]) -> dict[str, Any] | None:
     ordered = [best] + [i for i in ev["items"] if i.link != best.link]
     links = list(dict.fromkeys((i.link, i.outlet) for i in ordered))
     links = [(o, u) for u, o in links]
-    tag = "#" + "".join(w for w in ev["sector"].replace("-", " ").title().split()) if ev["sector"] in config.THESIS else ""
+    tag = "#" + "".join(w for w in ev["sector"].replace("-", " ").title().split()) if ev["sector"] in config.THESIS or config.HOURLY else ""
     caption = telegram.build_caption(post["headline"], post["summary"], post["why"], links, tag,
                                      "Paywalled: summary based on the blurb." if paywalled else "")
     return {"sector": ev["sector"], "caption": caption, "image": image, "links": [u for _, u in links], "score": ev["score"]}
@@ -64,11 +64,21 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true", help="print posts; send nothing, write no state")
     ap.add_argument("--limit", type=int, help="cap the number of feed items (testing)")
+    ap.add_argument("--seed", action="store_true", help="mark every current feed item seen; no model, no posts")
     args = ap.parse_args()
     telegram.load_env()
+    config.HOURLY = bool(os.environ.get("DIGEST_HOURLY"))
+    if config.HOURLY:
+        config.FEED_FAIL_DAYS = 24
     t0 = time.time()
     con = fetch.db()
     try:
+        if args.seed:
+            all_items, _ = fetch.fetch_all(fetch.load_feeds())
+            fetch.mark_seen(con, [i.link for i in all_items])
+            fetch.set_last_send(con, t0)
+            print(f"seeded {len(all_items)} items")
+            return
         chat = os.environ.get("DIGEST_CHAT_ID", "")
         if not args.dry_run and not chat:
             raise SystemExit("DIGEST_CHAT_ID missing (put it in .env)")
@@ -109,7 +119,7 @@ def main() -> None:
                 print(f"\n===== {sector} ({len(posts)}) =====")
                 for p in posts:
                     print(f"\n[image: {p['image']}] [merged: {len(p['links'])} sources]\n{p['caption']}\n")
-            if not built:
+            if not built and not config.HOURLY:
                 print("No relevant stories today")
             print(f"stats: fetched={len(all_items)} new={n_new} used={len(items)} passed_filter={len(passed)} "
                   f"dropped_no_india={len(no_india)} events_after_batch_merge={len(batch_events)} "
@@ -117,11 +127,12 @@ def main() -> None:
                   f"wall={time.time() - t0:.0f}s")
             return
 
-        if not built:
+        if not built and not config.HOURLY:
             telegram.send_text(chat, "No relevant stories today")
         for sector, posts in groups.items():
-            telegram.send_text(chat, f"<b>{sector}</b>", notify=False)
-            time.sleep(config.SEND_DELAY)
+            if not config.HOURLY:
+                telegram.send_text(chat, f"<b>{sector}</b>", notify=False)
+                time.sleep(config.SEND_DELAY)
             for p in posts:
                 telegram.send_post(chat, p["caption"], p["image"])
                 fetch.mark_seen(con, p["links"])
@@ -130,7 +141,7 @@ def main() -> None:
         fetch.set_last_send(con, t0)
         bad = fetch.record_failures(con, status)
         if bad:
-            telegram.dm_owner("Feeds failing 3+ days: " + ", ".join(bad))
+            telegram.dm_owner(f"Feeds failing {config.FEED_FAIL_DAYS}+ {'runs' if config.HOURLY else 'days'}: " + ", ".join(bad))
     except SystemExit:
         raise
     except Exception:
