@@ -4,7 +4,8 @@ A job that pulls RSS feeds from Indian news outlets, asks a Claude Haiku filter 
 matter, asks a Haiku writer agent to write each post, and sends them to a Telegram group.
 
 Topics: four India thesis sectors only (Advanced Manufacturing, Semi-Con and Computing,
-Materials and Sustainability, Aerospace and Defense). Everything else is filtered out.
+Materials and Sustainability, Aerospace and Defense). Only startup, funding and company-deal stories pass
+(rounds, M&A, IPO filings, launches, major orders, plants, JVs); policy, geopolitics and market news are filtered out.
 
 ## Run
 

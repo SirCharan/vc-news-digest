@@ -26,6 +26,9 @@ feeds:
   - {outlet: BusinessLine, url: "https://www.thehindubusinessline.com/companies/feeder/default.rss"}
   - {outlet: BusinessLine, url: "https://www.thehindubusinessline.com/economy/feeder/default.rss"}
   - {outlet: BusinessLine, url: "https://www.thehindubusinessline.com/info-tech/feeder/default.rss"}
+  - {outlet: Inc42, url: "https://inc42.com/feed/"}
+  - {outlet: YourStory, url: "https://yourstory.com/feed"}
+  - {outlet: Entrackr, url: "https://entrackr.com/rss"}
   - {outlet: The Ken, url: "https://the-ken.com/feed/"}
   - {outlet: The Hindu, url: "https://www.thehindu.com/business/feeder/default.rss"}
   - {outlet: The Hindu, url: "https://www.thehindu.com/business/Industry/feeder/default.rss"}
