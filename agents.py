@@ -87,10 +87,17 @@ def validate_filter(rows: Any, n: int) -> list[dict[str, Any]]:
             and isinstance(key, str)
             and key.strip()
         ):
+            kind = r.get("kind")
+            rel = (
+                rel
+                and kind in config.PASS_KINDS
+                and (kind == "private_capital") == (sec == "Private Capital")
+            )
             ids.add(i)
             good.append(
                 {
                     "id": i,
+                    "kind": kind,
                     "relevant": rel,
                     "india": ind,
                     "sector": sec,
@@ -120,26 +127,38 @@ and well funded: consumer internet and consumer brands (D2C, quick commerce, foo
 marketplaces, travel, mobility apps), fintech, lending, payments and broking apps, edtech, gaming, media \
 and entertainment, generic SaaS or IT services with no hardware or deep-tech IP, startup funding rounds \
 outside the sectors above, sport, crime, politics.
-STORY TYPE: being inside a sector is not enough. A story must ALSO be a company-level event an early-stage \
-investor tracks: a startup or private company raising money (seed to late stage, debt, grants), a VC or PE \
-fund investing in or launching for these sectors, an acquisition, merger, stake sale or IPO filing, a startup \
-launching or exiting stealth, a named company winning a major order or contract, opening or announcing a \
-plant, fab or facility, launching a product or technology, or a strategic partnership or joint venture \
-between named companies. These ALWAYS get relevant=false and score 0, even inside the sectors: government \
-policy, schemes, budgets and regulation with no specific company deal; military operations, geopolitics, \
-border and diplomatic news; arms procurement or acquisition-council approvals naming no private company \
-beneficiary; macro, trade, export/import, industry-trend and market-size pieces; share-price moves, earnings, \
-quarterly results and analyst calls; credit ratings and rating actions; opinion, interviews, explainers, listicles, events and awards; PSU or \
-ministry announcements with no deal.
-SCORE (0-10) so startups and funding come first: 8-10 = funding round, acquisition or IPO filing of a \
-startup or private company in the sectors, or a fund launch for them; 6-7 = startup launch, major order, \
-new plant or fab, significant product or technology launch, joint venture; 4-5 = smaller company-level news \
-in the sectors; below 4 = everything else. Give every item an event_key: a short kebab-case slug of the \
+STORY TYPE: first set "kind" to exactly one value, chosen honestly from what the story mainly is.
+PASS kinds: sector_analysis (in-depth analysis or reported feature on where an Indian sector is heading, an \
+ecosystem, capacity or supply-chain shift, including foreign export curbs or trade moves that hit Indian \
+industry); policy (a concrete government scheme, incentive, regulation or regulator/agency decision for the \
+sector); strategy (a named company entering a new business line, a large capacity or plant investment, a \
+technology partnership or JV); funding_deal (equity round of a startup or private company, fund launch or \
+close, acquisition, stake sale, IPO filing, startup launch); sector_event (a conclave or conference in India \
+for the sector, with what was announced); private_capital (India's VC/PE/AIF industry and private-market trends).
+REJECT kinds: order_win (order, contract, tender, procurement, export sale of existing products); \
+product_launch; markets (share price, earnings, results, analyst calls, credit ratings, loans and debt \
+refinancing of established companies); military (force plans, operations, border, diplomacy); people \
+(appointments, speeches, remarks, interviews, profiles, awards); forecast (consultancy or agency market-size \
+and demand forecasts, generic trend reports); macro (economy, GDP, inflation, data releases); incident \
+(accidents, outages, cyber-attacks, probes, disputes); other.
+Set relevant=true only for a PASS kind AND a clear fit in one sector. A politician's or official's speech is \
+"people" unless it announces a concrete scheme (then "policy"). A concrete government scheme, capacity \
+target, mandate or cabinet approval for a listed sector is "policy", never "forecast" or "people". A named \
+company winning an order, contract or supply deal is "order_win", never "strategy". For any other story, when \
+torn between a PASS and a REJECT kind, choose the REJECT kind. The sector must match the story's actual subject: if the subject is not in a listed \
+sector (e.g. an airline, pharma, FMCG, real estate), relevant=false. "Private Capital" is only for stories about \
+the VC/PE/AIF industry itself (fund raises and closes, LP and family-office flows, private-market regulation \
+and trends); a PE or VC deal in a specific company goes to that company's sector if it is one of the four \
+thesis sectors, otherwise relevant=false. kind private_capital goes only with sector "Private Capital" and \
+vice versa.
+SCORE (0-10): 8-10 = sector_analysis, policy with real industry impact, or a significant funding_deal; \
+6-7 = strategy, fund launch or close, private_capital; 4-5 = sector_event and smaller items; below 4 = \
+everything else. Give every item an event_key: a short kebab-case slug of the \
 underlying event (e.g. "adani-google-vizag-datacentre-2026") so the same event reported by different \
 outlets gets the same key.
 
 Reply with ONLY a JSON array, one object per item: \
-{{"id": <int>, "india": <bool>, "relevant": <bool>, "sector": "<one of the sector names above>", "score": <0-10>, "event_key": "<slug>"}}
+{{"id": <int>, "kind": "<one kind above>", "india": <bool>, "relevant": <bool>, "sector": "<one of the sector names above>", "score": <0-10>, "event_key": "<slug>"}}
 
 Items:
 {_wrap(listing)}"""

@@ -34,6 +34,28 @@ def test_caption_fits_after_escaping():
     assert unescape(cap).count("<b>") == 1  # markup intact, not cut mid-tag
 
 
+def test_sectors_are_the_five_sectors():
+    assert config.SECTORS == [
+        "Advanced Manufacturing",
+        "Semi-Con and Computing",
+        "Materials and Sustainability",
+        "Aerospace and Defense",
+        "Private Capital",
+    ]
+    assert list(config.SECTOR_NOTES) == config.SECTORS
+
+
+def test_validate_filter_enforces_kind_allow_list():
+    import agents
+
+    def row(i, kind):
+        r = {"id": i, "india": True, "relevant": True, "sector": "Advanced Manufacturing", "score": 7, "event_key": f"k{i}"}
+        return r if kind is None else {**r, "kind": kind}
+
+    out = agents.validate_filter([row(0, "order_win"), row(1, None), row(2, "policy")], 3)
+    assert {r["id"]: r["relevant"] for r in out} == {0: False, 1: False, 2: True}
+
+
 def test_since_window():
     now = time.time()
     items = [it("http://old", now - 7200), it("http://new", now - 60), it("http://undated"),

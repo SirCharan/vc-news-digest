@@ -3,9 +3,10 @@
 A job that pulls RSS feeds from Indian news outlets, asks a Claude Haiku filter agent which stories
 matter, asks a Haiku writer agent to write each post, and sends them to a Telegram group.
 
-Topics: four India thesis sectors only (Advanced Manufacturing, Semi-Con and Computing,
-Materials and Sustainability, Aerospace and Defense). Only startup, funding and company-deal stories pass
-(rounds, M&A, IPO filings, launches, major orders, plants, JVs); policy, geopolitics and market news are filtered out.
+Topics: four India thesis sectors (Advanced Manufacturing, Semi-Con and Computing, Materials and
+Sustainability, Aerospace and Defense) plus Private Capital (India's VC, PE and AIF industry). Passes sector
+policy, supply-chain and analysis stories, company strategic moves, funding and deals, and sector conclaves;
+routine order wins, earnings, macro, geopolitics and awards are filtered out.
 
 ## Run
 
