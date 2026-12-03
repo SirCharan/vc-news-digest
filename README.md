@@ -15,6 +15,8 @@ routine order wins, earnings, macro, geopolitics and awards are filtered out.
     uv run python run.py                         # live send
     uv run python run.py --seed                  # mark all current items seen, post nothing (first deploy)
 
+Every story post carries 👍 / 👎 buttons. A separate bot logs taps to `DIGEST_FEEDBACK_FILE` (default `/home/ubuntu/vm-bridge/chats/<chat id>/state/feedback.jsonl`); weekly the owner gets a DM summarising the votes (by sector and kind, plus 👎 stories).
+
 Config: `TELEGRAM_BOT_TOKEN` and `OWNER_CHAT_ID` come from `/etc/vm-bridge/env` (systemd) or
 `~/.config/vm-bridge/env`; the chat id goes in an untracked `.env` as `DIGEST_CHAT_ID`. `MIN_SCORE` in
 `config.py` is the knob for how loose the filter is. Failures DM the owner, never the group. After a run that posts, one silent line reports the Haiku cost since the last

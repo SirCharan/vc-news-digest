@@ -19,6 +19,19 @@ SUMMARY_MAX_WORDS = 25  # prompt asks for one sentence this long; validate_post 
 MIN_ARTICLE_CHARS = 600  # shorter extracts count as paywalled
 ARTICLE_CHARS = 6000
 
+
+
+def feedback_path() -> str:
+    """Vote log written by the button bot; empty when the digest chat id is unset."""
+    explicit = os.environ.get("DIGEST_FEEDBACK_FILE")
+    if explicit:
+        return explicit
+    chat = os.environ.get("DIGEST_CHAT_ID", "")
+    return f"/home/ubuntu/vm-bridge/chats/{chat}/state/feedback.jsonl" if chat else ""
+
+
+FEEDBACK_FILE = feedback_path()  # re-read in run.main once .env is loaded
+
 # Output order of the thesis sectors (four themes plus Private Capital).
 SECTORS = [
     "Advanced Manufacturing",

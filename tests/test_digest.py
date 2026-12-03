@@ -1,5 +1,8 @@
+import json
+import re
 import sqlite3
 import time
+from datetime import UTC, datetime
 from html import unescape
 
 import pytest
@@ -8,6 +11,8 @@ import config
 import fetch
 import run
 import telegram
+
+markups: list[str | None] = []
 
 
 def it(link: str, pub: float | None = None) -> fetch.Item:
@@ -93,6 +98,7 @@ def _drive(monkeypatch, tmp_path, argv, hourly, built, pub=None, batches=None, c
     tmp_path.mkdir(exist_ok=True)
     sent: list[str] = []
     posts: list[str] = []
+    markups.clear()
     con = sqlite3.connect(tmp_path / "s.db")
     con.executescript("create table if not exists seen(url text primary key, ts real);"
                       "create table if not exists meta(k text primary key, v text);"
@@ -100,8 +106,8 @@ def _drive(monkeypatch, tmp_path, argv, hourly, built, pub=None, batches=None, c
     fetch.set_last_send(con, time.time())
     monkeypatch.setattr(fetch, "db", lambda: con)
     monkeypatch.setattr(telegram, "load_env", lambda: None)
-    monkeypatch.setattr(telegram, "send_text", lambda chat, html, notify=True: sent.append(html))
-    monkeypatch.setattr(telegram, "send_post", lambda chat, cap, img: posts.append(cap))
+    monkeypatch.setattr(telegram, "send_text", lambda chat, html, notify=True, reply_markup=None: (sent.append(html), markups.append(reply_markup)))
+    monkeypatch.setattr(telegram, "send_post", lambda chat, cap, img, reply_markup=None: (posts.append(cap), markups.append(reply_markup)))
     monkeypatch.setattr(telegram, "dm_owner", lambda t: None)
     monkeypatch.setattr(fetch, "load_feeds", lambda: [])
     monkeypatch.setattr(fetch, "fetch_all", lambda feeds: ([it("http://a", pub), it("http://b", pub)], {}))
@@ -223,3 +229,37 @@ def test_tg_retries_transient_network_errors(monkeypatch):
     with pytest.raises(urllib.error.URLError):
         telegram.tg("sendMessage", chat_id="1")
     assert len(calls) == 4
+
+
+def test_story_post_gets_vote_buttons_and_nothing_else_does(monkeypatch, tmp_path):
+    built = {"sector": "Advanced Manufacturing", "caption": "cap", "image": None, "links": ["http://a"], "score": 5,
+             "kind": "funding_deal"}
+    sent, posts, _ = _drive(monkeypatch, tmp_path, [], False, built)
+    assert posts == ["cap"] and len(sent) == 2  # header + cost line
+    story = [m for m in markups if m]
+    assert len(story) == 1 and len(markups) == 3
+    row = json.loads(story[0])["inline_keyboard"]
+    assert len(row) == 1 and len(row[0]) == 2
+    assert all(re.fullmatch(r"fb:[ud]:[a-z_]+:\d+", b["callback_data"]) for b in row[0])
+    assert [b["callback_data"] for b in row[0]] == ["fb:u:funding_deal:5", "fb:d:funding_deal:5"]
+
+
+def test_feedback_summary_dedupes_filters_and_handles_empty():
+    def line(ts, user, vote, msg=1, sector="Private Capital", kind="funding_deal", head="H&1"):
+        return json.dumps({"ts": ts, "chat_id": 1, "message_id": msg, "user_id": user, "user_name": "u", "vote": vote,
+                           "kind": kind, "score": 6, "headline": head, "sector": sector, "url": f"http://x/{msg}"})
+    since = datetime(2026, 12, 1, tzinfo=UTC)
+    lines = [
+        line("2026-12-02T10:00:00+00:00", 7, "up"),
+        line("2026-12-02T11:00:00+00:00", 7, "down"),  # flip: counts once, as down
+        line("2026-12-02T12:00:00+00:00", 8, "up", msg=2, sector="Aerospace and Defense", kind="policy"),
+        "not json{",
+        line("2026-11-20T12:00:00+00:00", 9, "down", msg=3),  # before cutoff
+    ]
+    out = run.feedback_summary(lines, since, datetime(2026, 12, 8, tzinfo=UTC))
+    assert "👍 1 · 👎 1" in out
+    assert "Private Capital: 👍 0 👎 1" in out and "policy: 👍 1 👎 0" in out
+    assert out.count("http://x/") == 1 and "http://x/1" in out and "http://x/3" not in out
+    print(out)
+    assert run.feedback_summary([], since) == ""
+    assert run.feedback_summary(["bad"], since) == ""

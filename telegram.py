@@ -99,22 +99,22 @@ def build_caption(headline: str, summary: str, why: str, links: list[tuple[str, 
     return render(h, s, w, links)
 
 
-def send_text(chat_id: str, html: str, notify: bool = True) -> None:
+def send_text(chat_id: str, html: str, notify: bool = True, reply_markup: str | None = None) -> None:
     tg("sendMessage", chat_id=chat_id, text=html, parse_mode="HTML",
-       disable_web_page_preview="true", disable_notification=None if notify else "true")
+       disable_web_page_preview="true", disable_notification=None if notify else "true", reply_markup=reply_markup)
 
 
-def send_post(chat_id: str, caption: str, image: str | None) -> None:
+def send_post(chat_id: str, caption: str, image: str | None, reply_markup: str | None = None) -> None:
     """Photo post; text-only fallback if there is no image or Telegram rejects the photo."""
     if image and image.startswith(("http://", "https://")):
         try:
-            tg("sendPhoto", chat_id=chat_id, photo=image, caption=caption, parse_mode="HTML")
+            tg("sendPhoto", chat_id=chat_id, photo=image, caption=caption, parse_mode="HTML", reply_markup=reply_markup)
             return
         except ChatMigrated:
             raise
         except RuntimeError:
             pass
-    send_text(chat_id, caption)
+    send_text(chat_id, caption, reply_markup=reply_markup)
 
 
 def dm_owner(text: str) -> None:
