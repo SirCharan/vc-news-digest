@@ -115,7 +115,7 @@ def record_failures(con: sqlite3.Connection, status: dict[str, bool]) -> list[st
         row = con.execute("select streak from feedfail where url=?", (url,)).fetchone()
         streak = 0 if ok else (row[0] if row else 0) + 1
         con.execute("insert or replace into feedfail values(?, ?)", (url, streak))
-        if streak >= config.FEED_FAIL_DAYS:
+        if streak == config.FEED_FAIL_DAYS:
             bad.append(url)
     con.commit()
     return bad

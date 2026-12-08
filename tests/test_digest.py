@@ -263,3 +263,11 @@ def test_feedback_summary_dedupes_filters_and_handles_empty():
     print(out)
     assert run.feedback_summary([], since) == ""
     assert run.feedback_summary(["bad"], since) == ""
+
+
+def test_feed_failure_reported_once_at_threshold():
+    con = sqlite3.connect(":memory:")
+    con.execute("create table feedfail(url text primary key, streak int)")
+    runs = [fetch.record_failures(con, {"u": False}) for _ in range(config.FEED_FAIL_DAYS + 1)]
+    assert runs[config.FEED_FAIL_DAYS - 1] == ["u"]
+    assert runs[config.FEED_FAIL_DAYS] == []
